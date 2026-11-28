@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skyfall Isles</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%237cc0e8'/%3E%3Crect x='2' y='7' width='12' height='5' fill='%235da353'/%3E%3Crect x='4' y='12' width='8' height='3' fill='%237a5638'/%3E%3Crect x='2' y='2' width='12' height='5' fill='%235da353'/%3E%3Crect x='4' width='8' height='2' fill='%237a5638'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --ink: #f3fbff;
+    --panel: rgba(14, 26, 38, 0.55);
+    --edge: rgba(190, 232, 255, 0.35);
+    --shard: #b6fbff;
+    --heart: #ff5f7a;
+    --warn: #ffb15c;
+  }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #7cc0e8;
+    color: var(--ink);
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    user-select: none;
+  }
+  #game {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+
+  #crosshair {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    opacity: 0.85;
+  }
+  #crosshair::before, #crosshair::after {
+    content: "";
+    position: absolute;
+    background: #ffffff;
+    box-shadow: 0 0 2px rgba(0, 0, 0, 0.7);
+  }
+  #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+  #crosshair::after { top: 8px; left: 0; height: 2px; width: 18px; }
+
+  #readout {
+    position: absolute;
+    left: 50%;
+    top: calc(50% + 26px);
+    transform: translateX(-50%);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    opacity: 0.9;
+  }
+  #readout .empty { opacity: 0.45; }
+
+  /* hearts and the shard tally, top left and top right */
+  #status {
+    position: absolute;
+    top: 18px;
+    left: 20px;
+    right: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #hearts {
+    display: flex;
+    gap: 5px;
+    padding: 7px 11px;
+    border-radius: 11px;
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    backdrop-filter: blur(6px);
+  }
+  .heart {
+    font-size: 19px;
+    line-height: 1;
+    color: var(--heart);
+    text-shadow: 0 0 10px rgba(255, 95, 122, 0.55);
+    transition: color 160ms ease, opacity 160ms ease;
+  }
+  .heart.spent {
+    color: rgba(238, 248, 255, 0.16);
+    text-shadow: none;
+  }
+  .heart.pop { animation: heart-pop 420ms ease; }
+  @keyframes heart-pop {
+    0% { transform: scale(1.6); color: #fff; }
+    100% { transform: scale(1); }
+  }
+
+  #shards {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 13px;
+    border-radius: 11px;
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    backdrop-filter: blur(6px);
+    font-size: 14px;
+    letter-spacing: 0.1em;
+    font-variant-numeric: tabular-nums;
+  }
+  #shards .shard-icon {
+    width: 13px;
+    height: 20px;
+    background: linear-gradient(160deg, #ffffff, var(--shard) 45%, #57b6d8);
+    clip-path: polygon(50% 0, 100% 34%, 76% 100%, 24% 100%, 0 34%);
+    box-shadow: 0 0 10px rgba(182, 251, 255, 0.65);
+  }
+  #shards.complete { border-color: rgba(182, 251, 255, 0.8); color: #ffffff; }
+
+  /* the gravity countdown, top centre */
+  #gravity {
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    backdrop-filter: blur(6px);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    transition: background 180ms ease, border-color 180ms ease, color 180ms ease;
+  }
+  #gravity-time {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums;
+  }
+  #gravity-state {
+    font-size: 10px;
+    opacity: 0.7;
+    letter-spacing: 0.1em;
+  }
+  #gravity.warn {
+    background: rgba(122, 34, 24, 0.62);
+    border-color: rgba(255, 177, 92, 0.9);
+    color: #ffe6c9;
+    animation: gravity-pulse 620ms ease-in-out infinite alternate;
+  }
+  @keyframes gravity-pulse {
+    from { box-shadow: 0 0 0 rgba(255, 177, 92, 0); }
+    to { box-shadow: 0 0 22px rgba(255, 177, 92, 0.75); }
+  }
+
+  #hotbar {
+    position: absolute;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 12px;
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    backdrop-filter: blur(6px);
+  }
+  .slot {
+    position: relative;
+    width: 62px;
+    height: 62px;
+    padding: 6px 4px 4px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--ink);
+    font: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    cursor: pointer;
+  }
+  .slot.active {
+    border-color: #ffe9a8;
+    background: rgba(255, 233, 168, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(255, 233, 168, 0.5);
+  }
+  .slot .swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    border: 1px solid rgba(0, 0, 0, 0.35);
+    box-shadow: inset 0 0 6px rgba(255, 255, 255, 0.25);
+  }
+  .slot .label {
+    font-size: 9px;
+    line-height: 1.05;
+    text-align: center;
+    letter-spacing: 0.02em;
+    opacity: 0.88;
+  }
+  .slot .key {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    font-size: 9px;
+    opacity: 0.55;
+  }
+
+  #hint {
+    position: absolute;
+    left: 50%;
+    bottom: 108px;
+    transform: translateX(-50%);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: rgba(243, 251, 255, 0.78);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+    white-space: nowrap;
+  }
+
+  #flash {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 55%, rgba(255, 70, 92, 0.05), rgba(255, 42, 70, 0.55) 90%);
+    opacity: 0;
+  }
+  #flash.hit { animation: hurt-flash 420ms ease-out; }
+  @keyframes hurt-flash {
+    0% { opacity: 0.95; }
+    100% { opacity: 0; }
+  }
+
+  #title-card {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-align: center;
+    padding: 40px;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(10, 26, 40, 0.05), rgba(8, 22, 36, 0.55) 78%);
+    transition: opacity 220ms ease;
+  }
+  #title-card h1 {
+    margin: 0;
+    font-size: clamp(38px, 7vw, 78px);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    font-weight: 800;
+    color: #fdfefe;
+    text-shadow: 0 4px 0 rgba(22, 66, 92, 0.45), 0 12px 40px rgba(6, 22, 34, 0.65);
+  }
+  #title-card .tagline {
+    margin: 0;
+    max-width: 42ch;
+    font-size: clamp(13px, 1.5vw, 17px);
+    line-height: 1.5;
+    color: #eaf7ff;
+    text-shadow: 0 1px 6px rgba(6, 22, 34, 0.8);
+  }
+  #title-card .twist {
+    margin: 2px 0 0;
+    max-width: 46ch;
+    font-size: clamp(12px, 1.3vw, 15px);
+    line-height: 1.5;
+    color: #bff6ff;
+    text-shadow: 0 1px 6px rgba(6, 22, 34, 0.8);
+  }
+  #title-card .controls {
+    margin: 8px 0 0;
+    font-size: 12px;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: rgba(234, 247, 255, 0.8);
+  }
+  #title-card .cta {
+    margin: 18px 0 0;
+    padding: 10px 22px;
+    border-radius: 999px;
+    border: 1px solid var(--edge);
+    background: rgba(12, 30, 44, 0.45);
+    font-size: 13px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  body.playing #title-card { display: none; }
+
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-align: center;
+    padding: 40px;
+    background: radial-gradient(circle at 50% 45%, rgba(8, 22, 34, 0.15), rgba(6, 18, 30, 0.72) 82%);
+  }
+  #overlay.show { display: flex; }
+  #overlay h2 {
+    margin: 0;
+    font-size: clamp(26px, 4.4vw, 46px);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #fdfefe;
+    text-shadow: 0 6px 30px rgba(4, 16, 26, 0.8);
+  }
+  #overlay p {
+    margin: 0;
+    max-width: 44ch;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #dff4ff;
+  }
+  #overlay .overlay-cta {
+    margin-top: 16px;
+    padding: 9px 20px;
+    border-radius: 999px;
+    border: 1px solid var(--edge);
+    background: rgba(12, 30, 44, 0.45);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  body.shot #readout { display: none; }
+  body.shot-title #hotbar,
+  body.shot-title #hint,
+  body.shot-title #crosshair,
+  body.shot-title #readout,
+  body.shot-title #status,
+  body.shot-title #gravity { display: none; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Skyfall Isles: two floating voxel islands, one above the other, where gravity turns over"></canvas>
+<div id="hud">
+  <div id="crosshair"></div>
+  <div id="readout"><span id="targeted" class="empty">open sky</span></div>
+
+  <div id="status">
+    <div id="hearts" aria-label="hearts left"></div>
+    <div id="shards" aria-label="sky shards found">
+      <span class="shard-icon"></span>
+      <span id="shard-count">0 / 6</span>
+    </div>
+  </div>
+
+  <div id="gravity">
+    <span id="gravity-label">GRAVITY FLIPS IN</span>
+    <span id="gravity-time">45</span>
+    <span id="gravity-state">falling down</span>
+  </div>
+
+  <div id="hotbar"></div>
+  <div id="hint">WASD move &middot; Space jump &middot; Left click mine &middot; Right click build &middot; 1-9 or wheel pick &middot; R restart</div>
+
+  <div id="title-card">
+    <h1>Skyfall Isles</h1>
+    <p class="tagline">Two islands, one above the other, and nothing but open sky holding them apart.</p>
+    <p class="twist">Every 45 seconds gravity turns over and drops you onto the island above. Gather six Sky Shards &mdash; three from each face &mdash; and mind the void.</p>
+    <p class="controls">WASD to walk &middot; Space to jump &middot; Mine and build with the mouse</p>
+    <p class="cta">Click to step onto the island</p>
+  </div>
+
+  <div id="overlay">
+    <h2 id="overlay-title"></h2>
+    <p id="overlay-text"></p>
+    <p class="overlay-cta">Press R or click to try again</p>
+  </div>
+
+  <div id="flash"></div>
+</div>
+<script src="./vendor/three.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
